@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Matemostri · Save your progress</title>
+  <style>
+    *{box-sizing:border-box}body{font:1rem/1.5 system-ui,sans-serif;background:#fff9fe;color:#3a3150;margin:0;padding:24px}main{max-width:520px;margin:24px auto}h1{color:#50319a;line-height:1.15}button{font:inherit;font-weight:800;min-height:44px;background:#50319a;border:0;border-radius:12px;color:white;padding:10px 16px;cursor:pointer}button:disabled{opacity:.6;cursor:not-allowed}.alternative{margin-top:12px}#status{font-weight:700}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Save your Matemostri progress</h1>
+    <p>Open this page in the same browser and browser profile you use for the old game. Do not clear the old game’s site data.</p>
+    <p>This makes a private JSON file with your players, lessons and treasures. Nothing is sent anywhere, and the old game stays unchanged.</p>
+    <button id="backup" type="button" disabled>Download save</button>
+    <div class="alternative" id="older" hidden>
+      <p>An older, different save was also found. Download it separately if you want to check its progress. The new game can keep both.</p>
+      <button id="backupOlder" type="button">Download older save</button>
+    </div>
+    <p id="status" role="status" aria-live="polite">Checking for your Matemostri players…</p>
+  </main>
+  <script>
+    const SAVE_KEYS=['matemostri:v2','matemostri:v4'];
+    function findLocalSaves(storage){
+      const saves=[];
+      for(const key of SAVE_KEYS){
+        try{
+          const text=storage.getItem(key);
+          if(!text||text.length>1024*1024) continue;
+          const data=JSON.parse(text);
+          if(!Array.isArray(data?.players)||!data.players.length) continue;
+          // Preserve the actual source JSON verbatim. Never enumerate or clear site data.
+          if(!saves.some(save=>JSON.stringify(save.data)===JSON.stringify(data))) saves.push({text,data});
+        }catch(error){ /* The other exact key may still hold a usable save. */ }
+      }
+      return saves;
+    }
+    const status=document.getElementById('status'),button=document.getElementById('backup'),older=document.getElementById('older');
+    let saves=[];
+    try{ saves=findLocalSaves(window.localStorage); }catch(error){ /* The browser may block storage. */ }
+    if(!saves.length) status.textContent='No players found here. Open this page in the same Chrome profile as the old game; an installed shortcut and a downloaded file may have separate saves.';
+    else{
+      const count=saves[0].data.players.length;
+      status.textContent=count+' '+(count===1?'player found.':'players found.');
+      button.disabled=false;
+      older.hidden=saves.length<2;
+      function download(index){
+        const url=URL.createObjectURL(new Blob([saves[index].text],{type:'application/json'}));
+        const link=document.createElement('a');
+        link.href=url; link.download=index?'matemostri-older-save.json':'matemostri-save.json';
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+        status.textContent='Open the new game, choose Move your progress, then Choose save file.';
+      }
+      button.onclick=()=>download(0);
+      document.getElementById('backupOlder').onclick=()=>download(1);
+    }
+  </script>
+</body>
+</html>
